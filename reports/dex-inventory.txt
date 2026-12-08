@@ -1,0 +1,10 @@
+DEX files found in the supplied APK:
+
+classes.dex: 8,919,624 bytes
+classes2.dex: 8,035,312 bytes
+classes3.dex: 8,332,932 bytes
+classes4.dex: 7,806,208 bytes
+classes5.dex: 8,989,980 bytes
+classes6.dex: 709,028 bytes
+
+Total DEX files: 6
