@@ -1,14 +1,27 @@
-# ESP32-CAM Viewer — APK Recovery
+# ESP32-CAM Viewer — APK Recovery and Hotfix
 
-This repository contains material recovered from the supplied `ESP32CamViewer_20469589.apk`.
+This repository contains material recovered from the supplied `ESP32CamViewer_20469589.apk`, plus a targeted source-asset hotfix.
 
-## Key finding
+## App architecture
 
-The Android APK is a web-wrapper app. Its bundled configuration points to the website:
+The Android APK is an AppsGeyser WebView wrapper. Its bundled configuration points to:
 
 https://publish-content-caaaac.netlify.app/
 
-## Repository contents
+The app's main camera interface and ESP32 connection logic are loaded from that remote website; they are not fully contained in the APK.
+
+## Hotfix
+
+The [hotfix instructions](hotfix/README.md) explain how to replace the unrelated Pinterest custom JavaScript with a no-op script:
+
+- [Replacement custom JavaScript](hotfix/assets/user_custom_script.js)
+- [Hotfix inspection notes](reports/hotfix-audit.md)
+
+This removes the Pinterest script injection and floating button. The JavaScript file passes `node --check`.
+
+**Important:** This is a source-asset hotfix, not a rebuilt or installable APK. Rebuild the app using its original project/build workflow. The original Android signing key and the Netlify website source were not supplied, so this patch does not fix or verify camera streaming, ESP32 discovery, or website-side errors.
+
+## Recovered files
 
 - [Extracted wrapper configuration](recovered/configuration.xml)
 - [APK inspection report](reports/apk-inspection.md)
