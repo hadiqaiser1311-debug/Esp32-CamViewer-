@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b1220">
+  <title>ESP32-CAM Viewer</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #080e19;
+      --panel: #111c2d;
+      --panel-2: #17243a;
+      --line: #263750;
+      --text: #edf4ff;
+      --muted: #9aabc3;
+      --accent: #55b7ff;
+      --good: #48d597;
+      --bad: #ff7d86;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      padding: 28px 16px;
+      color: var(--text);
+      font: 16px/1.5 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: radial-gradient(ellipse at top, #14243a 0, var(--bg) 58%);
+    }
+    main { width: min(960px, 100%); margin: 0 auto; }
+    header { margin: 0 0 22px; }
+    .eyebrow {
+      margin: 0 0 6px;
+      color: var(--accent);
+      font-size: .78rem;
+      font-weight: 750;
+      letter-spacing: .14em;
+      text-transform: uppercase;
+    }
+    h1 { margin: 0; font-size: clamp(1.7rem, 5vw, 2.5rem); line-height: 1.15; }
+    .intro { margin: 9px 0 0; color: var(--muted); }
+    .panel {
+      padding: clamp(16px, 3vw, 24px);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      background: rgba(17, 28, 45, .94);
+      box-shadow: 0 18px 55px rgba(0, 0, 0, .24);
+    }
+    label { display: block; margin: 0 0 8px; font-weight: 650; }
+    .url-row { display: flex; gap: 10px; }
+    input {
+      min-width: 0;
+      flex: 1;
+      padding: 13px 14px;
+      color: var(--text);
+      background: #091321;
+      border: 1px solid #344a68;
+      border-radius: 10px;
+      font: inherit;
+    }
+    input:focus { outline: 2px solid var(--accent); outline-offset: 2px; }
+    button {
+      min-height: 46px;
+      padding: 10px 16px;
+      color: #07111d;
+      background: var(--accent);
+      border: 0;
+      border-radius: 10px;
+      font: inherit;
+      font-weight: 750;
+      cursor: pointer;
+    }
+    button.secondary {
+      color: var(--text);
+      background: var(--panel-2);
+      border: 1px solid #344a68;
+    }
+    button:disabled { opacity: .5; cursor: not-allowed; }
+    .hint { margin: 9px 0 18px; color: var(--muted); font-size: .88rem; }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 9px; margin: 0 0 14px; }
+    .status {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-height: 28px;
+      margin: 0 0 12px;
+      color: var(--muted);
+      font-size: .92rem;
+    }
+    .dot { width: 9px; height: 9px; border-radius: 50%; background: #8292a8; }
+    .dot.good { background: var(--good); box-shadow: 0 0 12px rgba(72, 213, 151, .5); }
+    .dot.bad { background: var(--bad); }
+    .screen {
+      position: relative;
+      display: grid;
+      place-items: center;
+      min-height: 260px;
+      aspect-ratio: 16 / 9;
+      overflow: hidden;
+      background: #03070d;
+      border: 1px solid var(--line);
+      border-radius: 13px;
+    }
+    #stream {
+      display: none;
+      width: 100%;
+      height: 100%;
+      max-height: 70vh;
+      object-fit: contain;
+    }
+    .empty {
+      max-width: 420px;
+      padding: 24px;
+      color: var(--muted);
+      text-align: center;
+    }
+    .empty strong { display: block; margin-bottom: 6px; color: var(--text); font-size: 1.05rem; }
+    .tips {
+      margin: 18px 0 0;
+      padding: 14px 16px;
+      color: var(--muted);
+      background: rgba(23, 36, 58, .72);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      font-size: .9rem;
+    }
+    .tips strong { color: var(--text); }
+    footer { margin: 16px 0 0; color: #7688a2; font-size: .8rem; text-align: center; }
+    @media (max-width: 600px) {
+      body { padding: 20px 12px; }
+      .url-row { flex-direction: column; }
+      .url-row button { width: 100%; }
+      .screen { min-height: 210px; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <p class="eyebrow">Live camera dashboard</p>
+      <h1>ESP32-CAM Viewer</h1>
+      <p class="intro">Connect to your ESP32 camera stream from your phone, tablet, or computer.</p>
+    </header>
+
+    <section class="panel" aria-label="Camera controls">
+      <label for="streamUrl">Camera stream URL</label>
+      <div class="url-row">
+        <input id="streamUrl" type="url" inputmode="url"
+          placeholder="http://192.168.1.100:81/stream"
+          autocomplete="url" spellcheck="false"
+          aria-describedby="urlHint">
+        <button id="connectBtn" type="button">Connect</button>
+      </div>
+      <p class="hint" id="urlHint">
+        Enter the full stream address used by your camera firmware. The address above is only an example.
+      </p>
+
+      <div class="toolbar">
+        <button class="secondary" id="disconnectBtn" type="button" disabled>Disconnect</button>
+        <button class="secondary" id="reconnectBtn" type="button" disabled>Reconnect</button>
+        <button class="secondary" id="fullscreenBtn" type="button">Full screen</button>
+      </div>
+
+      <p class="status" role="status" aria-live="polite">
+        <span class="dot" id="statusDot"></span>
+        <span id="statusText">Not connected</span>
+      </p>
+
+      <div class="screen" id="screen">
+        <img id="stream" alt="Live ESP32 camera stream">
+        <div class="empty" id="emptyState">
+          <strong>Camera is not connected</strong>
+          Enter your ESP32-CAM stream URL above, then select Connect.
+        </div>
+      </div>
+
+      <div class="tips">
+        <strong>Connection notes:</strong> Your viewing device and ESP32 camera usually need to be on the same Wi-Fi network.
+        Use the exact stream endpoint provided by your ESP32 camera sketch. A common Arduino CameraWebServer example uses
+        a URL like <code>http://CAMERA-IP:81/stream</code>, but your firmware may use a different address.
+        A secure hosted page (HTTPS) may be prevented by the browser from loading an insecure local HTTP stream.
+      </div>
+    </section>
+
+    <footer>ESP32-CAM Viewer · No account or third-party JavaScript required</footer>
+  </main>
+
+  <script>
+    (() => {
+      const urlInput = document.getElementById("streamUrl");
+      const connectBtn = document.getElementById("connectBtn");
+      const disconnectBtn = document.getElementById("disconnectBtn");
+      const reconnectBtn = document.getElementById("reconnectBtn");
+      const fullscreenBtn = document.getElementById("fullscreenBtn");
+      const stream = document.getElementById("stream");
+      const screen = document.getElementById("screen");
+      const emptyState = document.getElementById("emptyState");
+      const statusText = document.getElementById("statusText");
+      const statusDot = document.getElementById("statusDot");
+
+      let currentUrl = "";
+      let loadTimer = null;
+
+      function setStatus(message, state) {
+        statusText.textContent = message;
+        statusDot.className = "dot" + (state ? " " + state : "");
+      }
+
+      function setConnectedControls(connected) {
+        disconnectBtn.disabled = !connected;
+        reconnectBtn.disabled = !connected;
+      }
+
+      function connect() {
+        const raw = urlInput.value.trim();
+        if (!raw) {
+          setStatus("Enter your camera stream URL first.", "bad");
+          urlInput.focus();
+          return;
+        }
+
+        let parsed;
+        try {
+          parsed = new URL(raw);
+        } catch {
+          setStatus("That URL is not valid. Include http:// or https://.", "bad");
+          urlInput.focus();
+          return;
+        }
+
+        if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+          setStatus("Use an HTTP or HTTPS camera URL.", "bad");
+          return;
+        }
+
+        currentUrl = parsed.href;
+        clearTimeout(loadTimer);
+        stream.style.display = "block";
+        emptyState.style.display = "none";
+        setStatus("Connecting to camera…", "");
+        setConnectedControls(true);
+
+        // A cache-busting query parameter forces a fresh stream request.
+        parsed.searchParams.set("_viewer_refresh", String(Date.now()));
+        stream.src = parsed.href;
+
+        loadTimer = setTimeout(() => {
+          if (statusText.textContent === "Connecting to camera…") {
+            setStatus("No image received yet. Check the URL, camera power, and Wi-Fi.", "bad");
+          }
+        }, 12000);
+      }
+
+      function disconnect() {
+        clearTimeout(loadTimer);
+        stream.removeAttribute("src");
+        stream.style.display = "none";
+        emptyState.style.display = "block";
+        setConnectedControls(false);
+        setStatus("Disconnected", "");
+      }
+
+      connectBtn.addEventListener("click", connect);
+      disconnectBtn.addEventListener("click", disconnect);
+      reconnectBtn.addEventListener("click", () => {
+        if (currentUrl) {
+          urlInput.value = currentUrl;
+          connect();
+        }
+      });
+      urlInput.addEventListener("keydown", event => {
+        if (event.key === "Enter") connect();
+      });
+      stream.addEventListener("load", () => {
+        clearTimeout(loadTimer);
+        setStatus("Camera stream is displaying.", "good");
+      });
+      stream.addEventListener("error", () => {
+        clearTimeout(loadTimer);
+        setStatus("Could not load the stream. Verify the URL and network access.", "bad");
+      });
+      fullscreenBtn.addEventListener("click", async () => {
+        try {
+          if (!document.fullscreenElement) {
+            await screen.requestFullscreen();
+          } else {
+            await document.exitFullscreen();
+          }
+        } catch {
+          setStatus("Full screen is not available in this browser.", "bad");
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
